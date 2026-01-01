@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TurtleShop</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #121212;
+            --panel-bg: #1e1e1e;
+            --accent-color: #3d5afe;
+            --accent-hover: #536dfe;
+            --success-color: #00c853;
+            --text-main: #e0e0e0;
+            --text-dim: #a0a0a0;
+            --border-color: #333;
+            --input-bg: #2d2d2d;
+        }
+
+        * { box-sizing: border-box; outline: none; }
+        body {
+            margin: 0; padding: 0;
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex; flex-direction: column;
+            overflow: hidden;
+        }
+
+        header {
+            height: 50px;
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            display: flex; align-items: center;
+            padding: 0 20px; justify-content: space-between;
+        }
+
+        .logo { font-weight: 600; font-size: 1.1rem; color: var(--accent-color); letter-spacing: 1px; }
+
+        main { display: flex; flex: 1; overflow: hidden; }
+
+        .sidebar {
+            width: 280px;
+            background: var(--panel-bg);
+            border-right: 1px solid var(--border-color);
+            display: flex; flex-direction: column;
+            padding: 20px; gap: 20px;
+            overflow-y: auto;
+        }
+
+        .sidebar-right { border-right: none; border-left: 1px solid var(--border-color); }
+
+        .canvas-container-wrapper {
+            flex: 1;
+            display: flex; align-items: center; justify-content: center;
+            background: #000;
+            background-image: radial-gradient(#222 1px, transparent 1px);
+            background-size: 20px 20px;
+            position: relative;
+        }
+
+        .control-group {
+            display: flex; flex-direction: column;
+            gap: 12px; padding-bottom: 15px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .control-group h3 {
+            margin: 0; font-size: 0.75rem;
+            text-transform: uppercase; letter-spacing: 1px;
+            color: var(--text-dim);
+        }
+
+        .btn {
+            background: var(--accent-color);
+            color: white; border: none;
+            padding: 10px; border-radius: 6px;
+            cursor: pointer; font-weight: 500;
+            transition: 0.2s; text-align: center;
+            font-size: 0.9rem;
+        }
+        .btn:hover { background: var(--accent-hover); }
+        .btn-secondary { background: #333; }
+        .btn-success { background: var(--success-color); }
+        .btn-danger { background: #cf6679; }
+
+        .slider-row { display: flex; flex-direction: column; gap: 5px; }
+        .slider-label { display: flex; justify-content: space-between; font-size: 0.8rem; }
+        
+        input[type="range"] {
+            width: 100%; accent-color: var(--accent-color);
+            background: var(--input-bg); cursor: pointer;
+        }
+
+        .layers-list {
+            list-style: none; padding: 0; margin: 0;
+            display: flex; flex-direction: column; gap: 5px;
+        }
+        .layer-item {
+            background: var(--input-bg);
+            padding: 8px 12px; border-radius: 4px;
+            font-size: 0.85rem; display: flex;
+            justify-content: space-between; align-items: center;
+            cursor: pointer; border: 1px solid transparent;
+        }
+        .layer-item.active { border-color: var(--accent-color); background: #343434; }
+
+        .filters-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+        canvas { box-shadow: 0 0 30px rgba(0,0,0,0.7); }
+        #fileInput { display: none; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">PHOTO EDITOR PRO</div>
+    <div id="status" style="font-size: 0.8rem; color: var(--text-dim);">Выберите объект для редактирования</div>
+</header>
+
+<main>
+    <!-- Левая панель -->
+    <aside class="sidebar">
+        <div class="control-group">
+            <h3>Файл</h3>
+            <button class="btn" onclick="document.getElementById('fileInput').click()">Добавить фото</button>
+            <input type="file" id="fileInput" accept="image/*">
+        </div>
+
+        <div class="control-group">
+            <h3>Экспорт результата</h3>
+            <div style="display: flex; gap: 8px;">
+                <button class="btn btn-success" onclick="download('png')" style="flex: 1;">PNG</button>
+                <button class="btn btn-success" onclick="download('jpeg')" style="flex: 1;">JPG</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <h3>Трансформация</h3>
+            <div class="slider-row">
+                <div class="slider-label"><span>Масштаб</span><span id="scaleVal">1.0</span></div>
+                <input type="range" id="scaleSlider" min="0.1" max="3" step="0.1" value="1">
+            </div>
+            <div class="slider-row">
+                <div class="slider-label"><span>Прозрачность</span><span id="opacityVal">1.0</span></div>
+                <input type="range" id="opacitySlider" min="0" max="1" step="0.01" value="1">
+            </div>
+            <div class="slider-row">
+                <div class="slider-label"><span>Поворот</span><span id="rotateVal">0°</span></div>
+                <input type="range" id="rotateSlider" min="0" max="360" step="1" value="0">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <h3>Порядок слоев</h3>
+            <div style="display: flex; gap: 5px;">
+                <button class="btn btn-secondary" onclick="bringForward()" style="flex: 1;">Выше</button>
+                <button class="btn btn-secondary" onclick="sendBackwards()" style="flex: 1;">Ниже</button>
+            </div>
+            <button class="btn btn-danger" onclick="deleteObject()">Удалить выбранное</button>
+        </div>
+    </aside>
+
+    <!-- Холст -->
+    <section class="canvas-container-wrapper">
+        <canvas id="editorCanvas"></canvas>
+    </section>
+
+    <!-- Правая панель -->
+    <aside class="sidebar sidebar-right">
+        <div class="control-group">
+            <h3>Яркость</h3>
+            <input type="range" id="brightnessSlider" min="-1" max="1" step="0.05" value="0">
+        </div>
+
+        <div class="control-group">
+            <h3>Эффекты</h3>
+            <div class="filters-grid">
+                <button class="btn btn-secondary" onclick="toggleVignette()">Виньетка</button>
+                <button class="btn btn-secondary" onclick="applyNightVision()">Ночь</button>
+                <button class="btn btn-secondary" onclick="applyLighten()">Осветлить</button>
+                <button class="btn btn-danger" onclick="resetFilters()">Сброс</button>
+            </div>
+        </div>
+
+        <div class="control-group" style="border-bottom: none;">
+            <h3>Слои</h3>
+            <ul class="layers-list" id="layersList"></ul>
+        </div>
+    </aside>
+</main>
+
+<script>
+    // Инициализация
+    const canvas = new fabric.Canvas('editorCanvas', {
+        width: 800,
+        height: 600,
+        backgroundColor: '#ffffff'
+    });
+
+    const scaleSlider = document.getElementById('scaleSlider');
+    const opacitySlider = document.getElementById('opacitySlider');
+    const rotateSlider = document.getElementById('rotateSlider');
+    const brightnessSlider = document.getElementById('brightnessSlider');
+    const layersList = document.getElementById('layersList');
+
+    // --- ФУНКЦИЯ РЕНДЕРА И СКАЧИВАНИЯ ---
+    function download(format) {
+        // 1. Снимаем выделение, чтобы рамки не попали на фото
+        canvas.discardActiveObject();
+        canvas.requestRenderAll();
+
+        // 2. Генерируем DataURL
+        // multiplier: 2 увеличивает итоговое разрешение в 2 раза
+        const dataURL = canvas.toDataURL({
+            format: format,
+            quality: 0.92,
+            multiplier: 2 
+        });
+
+        // 3. Создаем временную ссылку для скачивания
+        const link = document.createElement('a');
+        link.download = `art-editor-${Date.now()}.${format}`;
+        link.href = dataURL;
+        
+        // 4. Кликаем и удаляем
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    // Загрузка фото
+    document.getElementById('fileInput').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(f) {
+            fabric.Image.fromURL(f.target.result, function(img) {
+                if (img.width > 700) img.scaleToWidth(700);
+                img.set({
+                    left: 50, top: 50,
+                    cornerColor: '#3d5afe', cornerStyle: 'circle',
+                    transparentCorners: false, borderColor: '#3d5afe'
+                });
+                canvas.add(img);
+                canvas.setActiveObject(img);
+                updateLayersUI();
+            });
+        };
+        reader.readAsDataURL(file);
+        this.value = '';
+    });
+
+    // Управление через слайдеры
+    scaleSlider.addEventListener('input', (e) => {
+        const obj = canvas.getActiveObject();
+        if (obj) {
+            obj.scale(parseFloat(e.target.value)).setCoords();
+            document.getElementById('scaleVal').innerText = e.target.value;
+            canvas.requestRenderAll();
+        }
+    });
+
+    opacitySlider.addEventListener('input', (e) => {
+        const obj = canvas.getActiveObject();
+        if (obj) {
+            obj.set('opacity', parseFloat(e.target.value));
+            document.getElementById('opacityVal').innerText = e.target.value;
+            canvas.requestRenderAll();
+        }
+    });
+
+    rotateSlider.addEventListener('input', (e) => {
+        const obj = canvas.getActiveObject();
+        if (obj) {
+            obj.set('angle', parseInt(e.target.value)).setCoords();
+            document.getElementById('rotateVal').innerText = e.target.value + '°';
+            canvas.requestRenderAll();
+        }
+    });
+
+    // Фильтры
+    brightnessSlider.addEventListener('input', (e) => {
+        const obj = canvas.getActiveObject();
+        if (obj && obj.type === 'image') {
+            obj.filters[0] = new fabric.Image.filters.Brightness({ brightness: parseFloat(e.target.value) });
+            obj.applyFilters();
+            canvas.requestRenderAll();
+        }
+    });
+
+    function resetFilters() {
+        const obj = canvas.getActiveObject();
+        if (obj && obj.type === 'image') {
+            obj.filters = [];
+            obj.applyFilters();
+            brightnessSlider.value = 0;
+            canvas.requestRenderAll();
+        }
+    }
+
+    function toggleVignette() {
+        const obj = canvas.getActiveObject();
+        if (obj && obj.type === 'image') {
+            obj.filters.push(new fabric.Image.filters.Vignette({ radius: 0.6, amount: 0.5 }));
+            obj.applyFilters();
+            canvas.requestRenderAll();
+        }
+    }
+
+    function applyNightVision() {
+        const obj = canvas.getActiveObject();
+        if (obj && obj.type === 'image') {
+            obj.filters.push(new fabric.Image.filters.ColorMatrix({
+                matrix: [0,0,0,0,0, 0,1.2,0,0,0, 0,0,0,0,0, 0,0,0,1,0]
+            }));
+            obj.applyFilters();
+            canvas.requestRenderAll();
+        }
+    }
+
+    function applyLighten() {
+        const obj = canvas.getActiveObject();
+        if (obj && obj.type === 'image') {
+            obj.filters.push(new fabric.Image.filters.BlendColor({ color: '#fff', mode: 'lighten', alpha: 0.3 }));
+            obj.applyFilters();
+            canvas.requestRenderAll();
+        }
+    }
+
+    // Слои и UI
+    function updateLayersUI() {
+        layersList.innerHTML = '';
+        const objects = canvas.getObjects();
+        objects.slice().reverse().forEach((obj, index) => {
+            const li = document.createElement('li');
+            li.className = `layer-item ${canvas.getActiveObject() === obj ? 'active' : ''}`;
+            li.innerHTML = `<span>Слой ${objects.length - index}</span><small>${obj.type}</small>`;
+            li.onclick = () => { canvas.setActiveObject(obj); canvas.requestRenderAll(); };
+            layersList.appendChild(li);
+        });
+    }
+
+    function deleteObject() {
+        if (canvas.getActiveObject()) {
+            canvas.remove(canvas.getActiveObject());
+            canvas.discardActiveObject();
+            updateLayersUI();
+        }
+    }
+
+    function bringForward() { if(canvas.getActiveObject()) { canvas.bringForward(canvas.getActiveObject()); updateLayersUI(); } }
+    function sendBackwards() { if(canvas.getActiveObject()) { canvas.sendBackwards(canvas.getActiveObject()); updateLayersUI(); } }
+
+    canvas.on('selection:created', (e) => {
+        const obj = e.selected[0];
+        scaleSlider.value = obj.scaleX;
+        opacitySlider.value = obj.opacity;
+        rotateSlider.value = obj.angle;
+        updateLayersUI();
+    });
+    canvas.on('selection:cleared', updateLayersUI);
+    canvas.on('object:modified', updateLayersUI);
+    
+</script>
+</body>
+</html>
